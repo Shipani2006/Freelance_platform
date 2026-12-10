@@ -11,3 +11,4 @@ backend/uploads/**
 .DS_Store
 .vscode/
 .idea/
+.vercel
