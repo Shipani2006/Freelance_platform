@@ -8,6 +8,8 @@ import contact from './contactRoutes.js';
 import { contractsRouter, milestonesRouter } from './contractRoutes.js';
 import payments from './paymentRoutes.js';
 import { conversationsRouter, notificationsRouter } from './messageRoutes.js';
+import reviews from './reviewRoutes.js';
+import reports from './reportRoutes.js';
 
 const router = Router();
 
@@ -26,5 +28,7 @@ router.use('/milestones', milestonesRouter);
 router.use('/payments', payments);
 router.use('/conversations', conversationsRouter);
 router.use('/notifications', notificationsRouter);
+router.use('/reviews', reviews);
+router.use('/reports', reports);
 
 export default router;

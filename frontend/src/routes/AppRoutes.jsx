@@ -35,6 +35,9 @@ import Payments from '../pages/payments/Payments.jsx';
 import Messages from '../pages/shared/Messages.jsx';
 import Notifications from '../pages/shared/Notifications.jsx';
 import Settings from '../pages/shared/Settings.jsx';
+import LeaveReview from '../pages/reviews/LeaveReview.jsx';
+import MyReviews from '../pages/reviews/MyReviews.jsx';
+import Reports from '../pages/reports/Reports.jsx';
 
 const CLIENT = ['client'];
 const FREELANCER = ['freelancer'];
@@ -85,7 +88,7 @@ export default function AppRoutes() {
           <Route path="/freelancer/profile/edit" element={<EditProfile />} />
           <Route path="/freelancer/portfolio" element={<Portfolio />} />
           <Route path="/freelancer/proposals" element={<MyProposals />} />
-          <Route path="/freelancer/reviews" element={<ComingSoon title="Reviews" />} />
+          <Route path="/freelancer/reviews" element={<MyReviews />} />
           <Route path="/jobs/:id/apply" element={<SubmitProposal />} />
         </Route>
       </Route>
@@ -100,7 +103,9 @@ export default function AppRoutes() {
         <Route element={<DashboardLayout />}>
           <Route path="/contracts" element={<Contracts />} />
           <Route path="/payments" element={<Payments />} />
-          <Route path="/reports" element={<ComingSoon title="Reports" />} />
+          <Route path="/reports" element={<Reports />} />
+          <Route path="/reviews" element={<MyReviews />} />
+          <Route path="/contracts/:id/review" element={<LeaveReview />} />
           <Route path="/disputes" element={<ComingSoon title="Disputes" />} />
         </Route>
       </Route>
@@ -118,6 +123,7 @@ export default function AppRoutes() {
           <Route path="/admin" element={<AdminDashboard />} />
           <Route path="/admin/contracts" element={<Contracts />} />
           <Route path="/admin/payments" element={<Payments />} />
+          <Route path="/admin/reports" element={<Reports />} />
           <Route path="/admin/*" element={<ComingSoon title="Admin module" />} />
         </Route>
       </Route>
