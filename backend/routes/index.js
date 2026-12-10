@@ -10,6 +10,8 @@ import payments from './paymentRoutes.js';
 import { conversationsRouter, notificationsRouter } from './messageRoutes.js';
 import reviews from './reviewRoutes.js';
 import reports from './reportRoutes.js';
+import disputes from './disputeRoutes.js';
+import admin from './adminRoutes.js';
 
 const router = Router();
 
@@ -30,5 +32,7 @@ router.use('/conversations', conversationsRouter);
 router.use('/notifications', notificationsRouter);
 router.use('/reviews', reviews);
 router.use('/reports', reports);
+router.use('/disputes', disputes);
+router.use('/admin', admin);
 
 export default router;

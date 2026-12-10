@@ -9,7 +9,6 @@ import ForgotPassword from '../pages/auth/ForgotPassword.jsx';
 import ResetPassword from '../pages/auth/ResetPassword.jsx';
 import VerifyEmail from '../pages/auth/VerifyEmail.jsx';
 import NotFound from '../pages/shared/NotFound.jsx';
-import ComingSoon from '../pages/shared/ComingSoon.jsx';
 import Home from '../pages/public/Home.jsx';
 import BrowseJobs from '../pages/public/BrowseJobs.jsx';
 import JobDetails from '../pages/public/JobDetails.jsx';
@@ -38,6 +37,16 @@ import Settings from '../pages/shared/Settings.jsx';
 import LeaveReview from '../pages/reviews/LeaveReview.jsx';
 import MyReviews from '../pages/reviews/MyReviews.jsx';
 import Reports from '../pages/reports/Reports.jsx';
+import Disputes from '../pages/disputes/Disputes.jsx';
+import NewDispute from '../pages/disputes/NewDispute.jsx';
+import DisputeDetails from '../pages/disputes/DisputeDetails.jsx';
+import AdminUsers from '../pages/admin/AdminUsers.jsx';
+import AdminVerifications from '../pages/admin/AdminVerifications.jsx';
+import AdminJobs from '../pages/admin/AdminJobs.jsx';
+import AdminCatalog from '../pages/admin/AdminCatalog.jsx';
+import AdminReviews from '../pages/admin/AdminReviews.jsx';
+import AdminSettings from '../pages/admin/AdminSettings.jsx';
+import AdminLogs from '../pages/admin/AdminLogs.jsx';
 
 const CLIENT = ['client'];
 const FREELANCER = ['freelancer'];
@@ -96,6 +105,7 @@ export default function AppRoutes() {
       <Route element={<ProtectedRoute roles={PARTIES} />}>
         <Route element={<DashboardLayout />}>
           <Route path="/contracts/:id" element={<ContractDetails />} />
+          <Route path="/disputes/:id" element={<DisputeDetails />} />
         </Route>
       </Route>
 
@@ -106,7 +116,8 @@ export default function AppRoutes() {
           <Route path="/reports" element={<Reports />} />
           <Route path="/reviews" element={<MyReviews />} />
           <Route path="/contracts/:id/review" element={<LeaveReview />} />
-          <Route path="/disputes" element={<ComingSoon title="Disputes" />} />
+          <Route path="/disputes" element={<Disputes />} />
+          <Route path="/disputes/new" element={<NewDispute />} />
         </Route>
       </Route>
 
@@ -124,7 +135,16 @@ export default function AppRoutes() {
           <Route path="/admin/contracts" element={<Contracts />} />
           <Route path="/admin/payments" element={<Payments />} />
           <Route path="/admin/reports" element={<Reports />} />
-          <Route path="/admin/*" element={<ComingSoon title="Admin module" />} />
+          <Route path="/admin/users" element={<AdminUsers />} />
+          <Route path="/admin/verifications" element={<AdminVerifications />} />
+          <Route path="/admin/jobs" element={<AdminJobs />} />
+          <Route path="/admin/categories" element={<AdminCatalog kind="categories" />} />
+          <Route path="/admin/skills" element={<AdminCatalog kind="skills" />} />
+          <Route path="/admin/disputes" element={<Disputes />} />
+          <Route path="/admin/disputes/:id" element={<DisputeDetails />} />
+          <Route path="/admin/reviews" element={<AdminReviews />} />
+          <Route path="/admin/settings" element={<AdminSettings />} />
+          <Route path="/admin/logs" element={<AdminLogs />} />
         </Route>
       </Route>
 
