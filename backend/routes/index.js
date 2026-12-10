@@ -5,6 +5,8 @@ import dashboard from './dashboardRoutes.js';
 import jobs from './jobRoutes.js';
 import proposals from './proposalRoutes.js';
 import contact from './contactRoutes.js';
+import { contractsRouter, milestonesRouter } from './contractRoutes.js';
+import payments from './paymentRoutes.js';
 
 const router = Router();
 
@@ -18,5 +20,8 @@ router.use('/dashboard', dashboard);
 router.use('/jobs', jobs);
 router.use('/proposals', proposals);
 router.use('/contact', contact);
+router.use('/contracts', contractsRouter);
+router.use('/milestones', milestonesRouter);
+router.use('/payments', payments);
 
 export default router;

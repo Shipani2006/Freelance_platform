@@ -29,11 +29,15 @@ import Portfolio from '../pages/freelancer/Portfolio.jsx';
 import SubmitProposal from '../pages/freelancer/SubmitProposal.jsx';
 import MyProposals from '../pages/freelancer/MyProposals.jsx';
 import AdminDashboard from '../pages/admin/AdminDashboard.jsx';
+import Contracts from '../pages/contracts/Contracts.jsx';
+import ContractDetails from '../pages/contracts/ContractDetails.jsx';
+import Payments from '../pages/payments/Payments.jsx';
 
 const CLIENT = ['client'];
 const FREELANCER = ['freelancer'];
 const ADMIN = ['admin'];
 const USERS = ['client', 'freelancer'];
+const PARTIES = ['client', 'freelancer', 'admin'];
 
 export default function AppRoutes() {
   return (
@@ -83,11 +87,16 @@ export default function AppRoutes() {
         </Route>
       </Route>
 
+      <Route element={<ProtectedRoute roles={PARTIES} />}>
+        <Route element={<DashboardLayout />}>
+          <Route path="/contracts/:id" element={<ContractDetails />} />
+        </Route>
+      </Route>
+
       <Route element={<ProtectedRoute roles={USERS} />}>
         <Route element={<DashboardLayout />}>
-          <Route path="/contracts" element={<ComingSoon title="Contracts" />} />
-          <Route path="/contracts/:id" element={<ComingSoon title="Contract" />} />
-          <Route path="/payments" element={<ComingSoon title="Payments" />} />
+          <Route path="/contracts" element={<Contracts />} />
+          <Route path="/payments" element={<Payments />} />
           <Route path="/reports" element={<ComingSoon title="Reports" />} />
           <Route path="/disputes" element={<ComingSoon title="Disputes" />} />
         </Route>
@@ -104,6 +113,8 @@ export default function AppRoutes() {
       <Route element={<ProtectedRoute roles={ADMIN} />}>
         <Route element={<DashboardLayout />}>
           <Route path="/admin" element={<AdminDashboard />} />
+          <Route path="/admin/contracts" element={<Contracts />} />
+          <Route path="/admin/payments" element={<Payments />} />
           <Route path="/admin/*" element={<ComingSoon title="Admin module" />} />
         </Route>
       </Route>
