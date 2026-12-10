@@ -5,7 +5,7 @@ import { ArrowLeft, Check, CheckCheck, Download, ExternalLink, FileText, Loader2
 import { messageService } from '../../services/messageService.js';
 import { errorMessage } from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
-import { useSocket } from '../../context/SocketContext.jsx';
+import { useSocket, REALTIME } from '../../context/SocketContext.jsx';
 import Avatar from '../../components/ui/Avatar.jsx';
 import { StatusBadge } from '../../components/ui/Badge.jsx';
 import { Skeleton } from '../../components/app/Skeleton.jsx';
@@ -124,6 +124,37 @@ export default function ChatThread({ conversationId, onBack, onActivity, typing 
     document.addEventListener('visibilitychange', onVisible);
     return () => { socket.off('message:new', onNew); socket.off('message:read', onRead); document.removeEventListener('visibilitychange', onVisible); };
   }, [socket, conversationId, user.id, markRead]);
+
+  // No live socket (serverless hosting): poll the open conversation for new messages and read receipts
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  useEffect(() => {
+    if (REALTIME) return undefined;
+    const timer = setInterval(async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const { messages: latest } = await messageService.messages(conversationId, { limit: 30 });
+        const prev = messagesRef.current;
+        const lastId = prev.length ? prev[prev.length - 1].id : 0;
+        const byId = new Map(latest.map((m) => [m.id, m]));
+        let changed = false;
+        const merged = prev.map((m) => {
+          const n = byId.get(m.id);
+          if (n && n.read_at !== m.read_at) { changed = true; return { ...m, read_at: n.read_at }; }
+          return m;
+        });
+        const added = latest.filter((m) => m.id > lastId);
+        if (!added.length && !changed) return;
+        if (added.length) {
+          const el = scroller.current;
+          stickToBottom.current = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 160;
+        }
+        setMessages([...merged, ...added]);
+        if (added.some((m) => m.sender_id !== user.id)) markRead();
+      } catch { /* keep the current view */ }
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [conversationId, user.id, markRead]);
 
   // Keep the view pinned to the newest message, or preserve position after loading older ones
   useLayoutEffect(() => {

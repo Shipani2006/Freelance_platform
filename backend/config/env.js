@@ -22,7 +22,15 @@ export const env = {
     // MySQL 8's caching_sha2_password needs the server's RSA key on a non-TLS connection.
     // Fetching it is only safe when the server is on this machine (no network to intercept).
     allowPublicKeyRetrieval: ['localhost', '127.0.0.1', '::1'].includes(process.env.DB_HOST || 'localhost'),
+    // Cloud MySQL (Aiven, TiDB Cloud, PlanetScale...) needs TLS. DB_SSL_CA: the provider's CA certificate (PEM text),
+    // needed when the provider signs with its own CA (e.g. Aiven); public-CA providers work without it.
+    ...(bool(process.env.DB_SSL)
+      ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true, ...(process.env.DB_SSL_CA ? { ca: process.env.DB_SSL_CA.replace(/\\n/g, '\n') } : {}) } }
+      : {}),
   },
+  // Serverless functions each hold their own pool, so keep it small there.
+  dbPoolLimit: Number(process.env.DB_POOL_LIMIT) || (process.env.VERCEL ? 3 : 15),
+  onVercel: Boolean(process.env.VERCEL),
   jwt: {
     secret: process.env.JWT_SECRET || '',
     expiresIn: process.env.JWT_EXPIRES_IN || '1d',
@@ -43,7 +51,9 @@ export const env = {
     webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
   },
   maxUploadMb: Number(process.env.MAX_UPLOAD_MB) || 10,
-  uploadDir: path.join(root, 'uploads'),
+  // Vercel's filesystem is read-only except /tmp, and /tmp is wiped between invocations:
+  // uploads work there but are not kept. Point UPLOAD_DIR elsewhere for persistent hosting.
+  uploadDir: process.env.UPLOAD_DIR || (process.env.VERCEL ? '/tmp/uploads' : path.join(root, 'uploads')),
 };
 
 if (!env.jwt.secret) {

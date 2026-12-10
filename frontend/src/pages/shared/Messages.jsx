@@ -4,7 +4,7 @@ import { MessagesSquare } from 'lucide-react';
 import { messageService } from '../../services/messageService.js';
 import { errorMessage } from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
-import { useSocket } from '../../context/SocketContext.jsx';
+import { useSocket, REALTIME } from '../../context/SocketContext.jsx';
 import { EmptyBlock, ErrorBlock } from '../../components/app/Blocks.jsx';
 import ConversationList from '../messages/ConversationList.jsx';
 import ChatThread from '../messages/ChatThread.jsx';
@@ -53,6 +53,13 @@ export default function Messages() {
     socket.on('connect', load);
     return () => { socket.off('message:new', onNew); socket.off('typing', onTyping); socket.off('connect', load); };
   }, [socket, user.id, load, scheduleReload]);
+
+  // No live socket (serverless hosting): refresh the conversation list periodically instead
+  useEffect(() => {
+    if (REALTIME) return undefined;
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') messageService.conversations().then(setItems).catch(() => {}); }, 10000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => () => { clearTimeout(reloadTimer.current); Object.values(typingTimers.current).forEach(clearTimeout); }, []);
 

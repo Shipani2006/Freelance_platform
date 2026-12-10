@@ -8,6 +8,10 @@ import { messageService } from '../services/messageService.js';
 
 const SocketContext = createContext(null);
 
+/** Live updates need a long-lived Socket.IO server. On serverless hosting (Vercel) set VITE_REALTIME=off
+ *  and the app polls instead: counters every 20s, the open chat every 5s. */
+export const REALTIME = import.meta.env.VITE_REALTIME !== 'off';
+
 /** Socket.IO connection, presence, and live unread counters for the logged-in user. */
 export function SocketProvider({ children }) {
   const { user } = useAuth();
@@ -30,6 +34,11 @@ export function SocketProvider({ children }) {
     if (!user) {
       setSocket(null);
       return undefined;
+    }
+    if (!REALTIME) {
+      refreshCounts();
+      const timer = setInterval(() => { if (document.visibilityState === 'visible') refreshCounts(); }, 20000);
+      return () => clearInterval(timer);
     }
     const s = io(import.meta.env.VITE_SOCKET_URL || undefined, { auth: { token: localStorage.getItem(TOKEN_KEY) }, transports: ['websocket', 'polling'] });
     setSocket(s);
