@@ -2,7 +2,9 @@
 # Run from the repository root:   powershell -ExecutionPolicy Bypass -File scripts\connect-cloud-db.ps1
 # You type the connection details here; nothing is written to disk and nothing is printed back.
 
-$ErrorActionPreference = 'Stop'
+# 'Continue': Windows PowerShell turns any stderr output of npx/vercel/npm into an error record, and
+# with 'Stop' even normal progress messages would abort the script. Failures are checked explicitly.
+$ErrorActionPreference = 'Continue'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
 Write-Host ''
@@ -31,8 +33,15 @@ if ($who -match 'Logged out|not logged|Error') {
 function Set-VercelEnv($name, $value) {
   Write-Host "  setting $name"
   npx --yes vercel@latest env rm $name production --yes 2>&1 | Out-Null
-  $value | npx --yes vercel@latest env add $name production 2>&1 | Out-Null
-  if ($LASTEXITCODE -ne 0) { throw "Could not set $name in Vercel" }
+  $out = ($value | npx --yes vercel@latest env add $name production 2>&1 | Out-String)
+  if ($LASTEXITCODE -ne 0 -or $out -match '"status": "error"|Error:') {
+    Write-Host ($out -split "`n" | Where-Object { $_ -match 'message|Error' } | Select-Object -First 3 | Out-String) -ForegroundColor Red
+    throw "Could not set $name in Vercel (see the message above)."
+  }
+}
+$who = (npx --yes vercel@latest whoami 2>&1 | Out-String)
+if ($who -notmatch 'shipani2006') {
+  throw "The Vercel CLI here is logged in as a different account. Run: npx vercel logout, then run this script again and approve the login with the shipani2006 account."
 }
 Write-Host ''
 Write-Host 'Saving database settings to Vercel...' -ForegroundColor Cyan
