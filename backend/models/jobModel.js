@@ -15,6 +15,11 @@ export const LIST_COLS = `j.id, j.client_id, j.category_id, j.title, j.descripti
   c.name AS category_name, u.full_name AS client_name, u.avatar_url AS client_avatar, cp.company_name, cp.location AS client_location,
   cp.rating_avg AS client_rating`;
 
+// Extra client trust signals shown on public job cards (computed per row; additive to LIST_COLS).
+const CLIENT_SIGNALS = `cp.rating_count AS client_rating_count,
+  EXISTS(SELECT 1 FROM payments pv WHERE pv.client_id = j.client_id AND pv.status IN ('held','release_pending','released','refunded')) AS client_payment_verified,
+  (SELECT COUNT(*) FROM contracts ch WHERE ch.client_id = j.client_id AND ch.status IN ('active','completed')) AS client_hires`;
+
 const FROM = `FROM jobs j
   LEFT JOIN job_categories c ON c.id = j.category_id
   JOIN users u ON u.id = j.client_id
@@ -37,6 +42,8 @@ export async function search(f, { limit, offset }) {
     params.push(terms || f.q, `%${f.q}%`);
   }
   if (f.categoryId) { where.push('j.category_id = ?'); params.push(f.categoryId); }
+  if (f.clientId) { where.push('j.client_id = ?'); params.push(f.clientId); }
+  if (f.excludeId) { where.push('j.id <> ?'); params.push(f.excludeId); }
   if (f.skills?.length) { where.push('j.id IN (SELECT job_id FROM job_skills WHERE skill_id IN (?))'); params.push(f.skills); }
   if (f.experience) { where.push('j.experience_level = ?'); params.push(f.experience); }
   if (f.budgetType) { where.push('j.budget_type = ?'); params.push(f.budgetType); }
@@ -47,7 +54,7 @@ export async function search(f, { limit, offset }) {
 
   const whereSql = where.join(' AND ');
   const [{ total }] = await query(`SELECT COUNT(*) AS total ${FROM} WHERE ${whereSql}`, params);
-  const rows = await query(`SELECT ${LIST_COLS} ${FROM} WHERE ${whereSql} ORDER BY ${pickSort(f.sort, SORTS, 'newest')} LIMIT ? OFFSET ?`, [...params, limit, offset]);
+  const rows = await query(`SELECT ${LIST_COLS}, ${CLIENT_SIGNALS} ${FROM} WHERE ${whereSql} ORDER BY ${pickSort(f.sort, SORTS, 'newest')} LIMIT ? OFFSET ?`, [...params, limit, offset]);
   return { rows: await attachSkills(rows), total };
 }
 
@@ -79,7 +86,9 @@ export async function getDetail(id) {
       u.created_at AS client_since,
       (SELECT COUNT(*) FROM jobs WHERE client_id = j.client_id AND status <> 'draft') AS client_jobs_posted,
       (SELECT COUNT(*) FROM contracts WHERE client_id = j.client_id AND status IN ('active','completed')) AS client_hires,
-      (SELECT COALESCE(SUM(amount),0) FROM payments WHERE client_id = j.client_id AND status IN ('held','release_pending','released')) AS client_total_spent
+      (SELECT COALESCE(SUM(amount),0) FROM payments WHERE client_id = j.client_id AND status IN ('held','release_pending','released')) AS client_total_spent,
+      EXISTS(SELECT 1 FROM payments pv WHERE pv.client_id = j.client_id AND pv.status IN ('held','release_pending','released','refunded')) AS client_payment_verified,
+      (SELECT COUNT(*) FROM jobs oj WHERE oj.client_id = j.client_id AND oj.status = 'open' AND oj.removed_by_admin = 0) AS client_open_jobs
     ${FROM} WHERE j.id = ?`, [id]);
   if (!job) return null;
   await attachSkills([job]);

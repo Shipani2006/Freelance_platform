@@ -19,6 +19,9 @@ export const env = {
     user: process.env.DB_USER || 'root',
     password: process.env.DB_PASSWORD || '',
     database: process.env.DB_NAME || 'freelance_marketplace',
+    // MySQL 8's caching_sha2_password needs the server's RSA key on a non-TLS connection.
+    // Fetching it is only safe when the server is on this machine (no network to intercept).
+    allowPublicKeyRetrieval: ['localhost', '127.0.0.1', '::1'].includes(process.env.DB_HOST || 'localhost'),
   },
   jwt: {
     secret: process.env.JWT_SECRET || '',

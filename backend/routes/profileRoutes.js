@@ -32,6 +32,7 @@ clientsRouter.get('/:id', validate([idParam]), h(c.getClientProfile));
 export const freelancersRouter = Router();
 const me = [authenticate, authorize(ROLES.FREELANCER)];
 freelancersRouter.get('/', h(c.searchFreelancers));
+freelancersRouter.get('/testimonials', h(c.testimonials)); // public, read-only; must stay above '/:id'
 freelancersRouter.get('/me', ...me, h(c.getMyFreelancerProfile));
 freelancersRouter.put('/me', ...me, validate([
   body('fullName').trim().isLength({ min: 2, max: 120 }).withMessage('Full name must be 2-120 characters'),

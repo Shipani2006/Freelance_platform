@@ -28,6 +28,7 @@ export const paymentService = {
   get: (id) => api.get(`/payments/${id}`).then(unwrap),
   transactions: (params) => api.get('/payments/transactions', { params }).then(paged),
   exportTransactions: (params) => downloadFile('/payments/transactions', 'transactions.csv', { ...params, format: 'csv' }),
+  exportPayments: (params) => downloadFile('/payments', `payments-${new Date().toISOString().slice(0, 10)}.csv`, { ...params, format: 'csv' }),
   receipt: (p) => downloadFile(`/payments/${p.id}/receipt`, `${p.receipt_number}.pdf`),
   createOrder: (milestoneId) => api.post('/payments/orders', { milestoneId }).then(unwrap),
   verify: (data) => api.post('/payments/verify', data).then(unwrap),

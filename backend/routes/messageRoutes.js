@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { body, param } from 'express-validator';
+import { body, param, query } from 'express-validator';
 import * as c from '../controllers/messageController.js';
 import * as n from '../controllers/notificationController.js';
 import { authenticate } from '../middleware/auth.js';
@@ -26,8 +26,11 @@ conversationsRouter.patch('/:id/read', validate([idParam]), h(c.markRead));
 
 export const notificationsRouter = Router();
 notificationsRouter.use(authenticate);
-notificationsRouter.get('/', h(n.list));
+notificationsRouter.get('/', validate([query('category').optional({ values: 'falsy' }).isIn(['messages', 'proposals', 'contracts', 'payments', 'disputes', 'reviews', 'account'])]), h(n.list));
 notificationsRouter.get('/unread-count', h(n.unreadCount));
 notificationsRouter.patch('/read-all', h(n.markAllRead));
+notificationsRouter.get('/preferences', h(n.getPreferences));
+notificationsRouter.put('/preferences', validate([body('email').isObject().withMessage('email preferences must be an object')]), h(n.updatePreferences));
+notificationsRouter.patch('/:id/unread', validate([idParam]), h(n.markUnread));
 notificationsRouter.patch('/:id/read', validate([idParam]), h(n.markRead));
 notificationsRouter.delete('/:id', validate([idParam]), h(n.remove));

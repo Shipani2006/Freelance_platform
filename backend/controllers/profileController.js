@@ -36,10 +36,25 @@ export async function getClientProfile(req, res) {
   if (!p) throw ApiError.notFound('Client not found');
   delete p.email;
   delete p.phone;
-  p.reviews = await query(
-    `SELECT r.id, r.rating_overall, r.comment, r.created_at, u.full_name AS reviewer_name FROM reviews r JOIN users u ON u.id = r.reviewer_id
-      WHERE r.reviewee_id = ? AND r.is_hidden = 0 ORDER BY r.created_at DESC LIMIT 10`, [p.id],
-  );
+  const [reviews, summary, extra] = await Promise.all([
+    query(
+      `SELECT r.id, r.rating_overall, r.rating_quality, r.rating_communication, r.rating_timeliness, r.rating_professionalism,
+              r.comment, r.created_at, u.id AS reviewer_id, u.full_name AS reviewer_name, u.avatar_url AS reviewer_avatar, c.title AS contract_title
+         FROM reviews r JOIN users u ON u.id = r.reviewer_id JOIN contracts c ON c.id = r.contract_id
+        WHERE r.reviewee_id = ? AND r.is_hidden = 0 ORDER BY r.created_at DESC LIMIT 10`, [p.id],
+    ),
+    Freelancers.reviewSummaryFor(p.id),
+    queryOne(
+      `SELECT (SELECT COUNT(*) FROM jobs WHERE client_id = ? AND status = 'open' AND removed_by_admin = 0) AS open_jobs,
+              (SELECT COUNT(*) FROM contracts WHERE client_id = ? AND status = 'completed') AS completed_contracts,
+              (SELECT COALESCE(SUM(amount),0) FROM payments WHERE client_id = ? AND status IN ('held','release_pending','released')) AS total_spent,
+              EXISTS(SELECT 1 FROM payments WHERE client_id = ? AND status IN ('held','release_pending','released','refunded')) AS payment_verified`,
+      [p.id, p.id, p.id, p.id],
+    ),
+  ]);
+  p.reviews = reviews;
+  p.review_summary = summary;
+  Object.assign(p, extra);
   ok(res, p);
 }
 
@@ -72,6 +87,7 @@ export async function searchFreelancers(req, res) {
     minRating: num(q.minRating),
     minProjects: num(q.minProjects),
     verified: q.verified === 'true',
+    excludeId: num(q.excludeId),
     sort: q.sort,
   }, pg);
   ok(res, rows, 'OK', pageMeta(pg, total));
@@ -81,6 +97,35 @@ export async function getFreelancer(req, res) {
   const p = await Freelancers.getProfile(req.params.id);
   if (!p || (p.status !== 'active' && req.user?.role !== 'admin')) throw ApiError.notFound('Freelancer not found');
   ok(res, p);
+}
+
+/**
+ * Public testimonials for the home page: recent, visible, well-rated reviews that have a written comment,
+ * plus a platform-wide rating summary. Only public profile data (names, avatars, titles) is returned.
+ */
+export async function testimonials(req, res) {
+  const limit = Math.min(Math.max(Number(req.query.limit) || 6, 1), 12);
+  const [reviews, summary] = await Promise.all([
+    query(
+      `SELECT r.id, r.rating_overall, r.comment, r.created_at,
+              ru.id AS reviewer_id, ru.full_name AS reviewer_name, ru.avatar_url AS reviewer_avatar, ru.role AS reviewer_role,
+              cp.company_name AS reviewer_company, fpr.title AS reviewer_title,
+              te.id AS reviewee_id, te.full_name AS reviewee_name, te.role AS reviewee_role, c.title AS contract_title
+         FROM reviews r
+         JOIN users ru ON ru.id = r.reviewer_id
+         JOIN users te ON te.id = r.reviewee_id
+         JOIN contracts c ON c.id = r.contract_id
+         LEFT JOIN client_profiles cp ON cp.user_id = ru.id
+         LEFT JOIN freelancer_profiles fpr ON fpr.user_id = ru.id
+        WHERE r.is_hidden = 0 AND r.rating_overall >= 4 AND r.comment IS NOT NULL AND CHAR_LENGTH(r.comment) >= 40
+          AND ru.status = 'active' AND te.status = 'active'
+        ORDER BY r.rating_overall DESC, r.created_at DESC
+        LIMIT ?`,
+      [limit],
+    ),
+    queryOne('SELECT COUNT(*) AS count, COALESCE(AVG(rating_overall),0) AS average FROM reviews WHERE is_hidden = 0'),
+  ]);
+  ok(res, { reviews, summary: { count: Number(summary.count), average: Number(summary.average) } });
 }
 
 // ---------- freelancer: own profile ----------

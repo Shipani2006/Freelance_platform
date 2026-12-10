@@ -1,6 +1,7 @@
 import { query, queryOne } from '../config/db.js';
 import { emitToUser } from '../sockets/index.js';
 import { sendEmail, link } from './emailService.js';
+import { wantsEmail } from './preferenceService.js';
 
 /**
  * Create an in-app notification, push it over Socket.IO and (optionally) email it.
@@ -14,7 +15,7 @@ export async function notify(userId, { type, title, message = '', url = null, em
     );
     const row = await queryOne('SELECT * FROM notifications WHERE id = ?', [res.insertId]);
     emitToUser(userId, 'notification:new', row);
-    if (email) {
+    if (email && await wantsEmail(userId, type)) {
       const user = await queryOne('SELECT email FROM users WHERE id = ?', [userId]);
       sendEmail({ to: user?.email, subject: title, title, text: message, cta: url ? { label: 'Open FreelanceHub', url: link(url) } : null });
     }

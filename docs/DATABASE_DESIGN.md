@@ -1,7 +1,8 @@
 # Database Design
 
 MySQL 8 (InnoDB, utf8mb4). Script: [`database/schema.sql`](../database/schema.sql) (32 tables) and
-[`database/seed.sql`](../database/seed.sql) (reference data + demo accounts flagged `users.is_demo = 1`).
+[`database/seed.sql`](../database/seed.sql) (reference data: categories, skills, settings) and the generated
+[`database/demo_data.sql`](../database/demo_data.sql) (demo data, every demo user flagged `users.is_demo = 1`; see *Demo data* below).
 
 ## Entity relationships
 
@@ -76,3 +77,31 @@ Critical multi-row operations run inside `withTransaction()` with row locks (`SE
 accepting a proposal (contract + proposal + job), contract acceptance (contract, job, other proposals), payment
 verification (payment, milestone, ledger), milestone approval + release, refunds, dispute resolution, review +
 reputation update.
+
+## Demo data
+
+`database/demo_data.sql` is **generated** by [`backend/scripts/demoData.js`](../backend/scripts/demoData.js); do not edit it by hand.
+`npm run db:setup` regenerates and loads it (`node backend/scripts/demoData.js` only writes the file).
+
+* **Deterministic** – fixed pseudo-random seed, so every run produces the same rows and ids.
+* **Always fresh** – timestamps are written as `@now - INTERVAL n MINUTE` (and `@today ± n DAY` for dates), so whenever it is
+  loaded the data spans the last 12 months up to "a few hours ago". Reference numbers (`CTR-`, `RCPT-`, `TXN-`) embed the date
+  computed at load time.
+* **Consistent with the app's own rules**
+  * one live payment per funded milestone; fee = `platform_fee_percent` (10 %) of the amount, `freelancer_amount = amount - fee`;
+  * ledger rows exactly as `escrowService.js` writes them: `deposit` (client, debit) + `escrow_hold` (platform) when funded,
+    `release` (freelancer) + `platform_fee` (platform) when approved, `refund` (client) plus a `refunds` row when refunded;
+    `failed` / `pending` checkout attempts have no ledger rows;
+  * milestone ↔ payment status: funded / in_progress / submitted / revision_requested ↔ `held`, released ↔ `released`,
+    refunded ↔ `refunded` (the transient `approved` milestone status is not used because approval releases in the same transaction);
+  * open disputes put the contract in `disputed`; reviews only exist on completed contracts;
+  * `jobs.proposals_count`, `rating_avg` / `rating_count` (visible reviews only, rounded to 2 dp) and `completed_projects`
+    are computed the same way the app recomputes them.
+
+Approximate volume: 47 users (1 admin, 14 clients, 32 freelancers incl. one suspended client, one suspended freelancer and two
+just-registered users), 75 jobs in every status, ~240 proposals, 43 contracts (pending, active, disputed, completed, cancelled),
+~100 milestones/payments, ~330 ledger rows, 44 reviews (one hidden by moderation), 6 disputes (open, under review, awaiting
+response, resolved-refund, resolved-release, rejected), ~550 messages in ~50 conversations, ~1,350 notifications and activity logs.
+
+Remove all demo data from a database that also holds real users: `DELETE FROM users WHERE is_demo = 1;` (most rows cascade;
+contracts/payments reference users without cascade, so on a mixed database prefer `npm run db:setup -- --no-seed`).

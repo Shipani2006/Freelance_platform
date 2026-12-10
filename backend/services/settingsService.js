@@ -8,7 +8,7 @@ export const DEFAULT_SETTINGS = {
 };
 
 export async function getSettings() {
-  const rows = await query('SELECT setting_key, setting_value FROM platform_settings');
+  const rows = await query("SELECT setting_key, setting_value FROM platform_settings WHERE setting_key NOT LIKE 'pref:%'");
   const out = { ...DEFAULT_SETTINGS };
   rows.forEach((r) => { out[r.setting_key] = r.setting_value; });
   return out;

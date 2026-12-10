@@ -21,5 +21,6 @@ export const proposalService = {
   withdraw: (id) => api.patch(`/proposals/${id}/withdraw`),
   shortlist: (id) => api.patch(`/proposals/${id}/shortlist`),
   reject: (id) => api.patch(`/proposals/${id}/reject`),
+  unshortlist: (id) => api.patch(`/proposals/${id}/unshortlist`),
   accept: (id, data) => api.post(`/proposals/${id}/accept`, data).then(unwrap),
 };

@@ -1,23 +1,109 @@
+@config "../../tailwind.theme.js";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  html { scroll-behavior: smooth; }
-  body { @apply bg-slate-50 text-slate-800; }
-  h1, h2, h3, h4 { @apply text-slate-900 font-semibold tracking-tight; }
+  html { scroll-behavior: smooth; -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-paper font-sans text-ink-700; font-feature-settings: 'ss01', 'cv11'; }
+  h1, h2, h3, h4 { @apply font-display font-semibold tracking-tight text-ink-900; }
+  ::selection { @apply bg-accent-200 text-navy-950; }
+  :focus-visible { outline: 2px solid theme('colors.accent.500'); outline-offset: 2px; }
+  /* Buttons and inputs draw their own ring */
+  button:focus-visible, a:focus-visible { border-radius: 6px; }
+  img { color: transparent; }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
 }
 
 @layer components {
   .container-page { @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8; }
-  .card { @apply rounded-xl border border-slate-200 bg-white shadow-card; }
+  .card { @apply rounded-xl border border-line bg-white shadow-card; }
+  /* Interactive card: lifts its border/shadow on hover and shows a focus ring */
+  .card-hover { @apply transition-[border-color,box-shadow] duration-150 hover:border-navy-200 hover:shadow-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2; }
   .input {
-    @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400
-      focus:border-navy-500 focus:outline-none focus:ring-2 focus:ring-navy-100 disabled:bg-slate-100 disabled:text-slate-500;
+    @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-ink-800 placeholder-ink-400 shadow-[inset_0_1px_1px_rgba(15,42,74,.04)] transition
+      hover:border-slate-400 focus:border-navy-500 focus:outline-none focus:ring-4 focus:ring-navy-100 disabled:bg-slate-100 disabled:text-ink-500;
   }
-  .label { @apply mb-1 block text-sm font-medium text-slate-700; }
-  .link { @apply font-medium text-navy-600 hover:text-navy-800 hover:underline; }
-  .table-base { @apply min-w-full divide-y divide-slate-200 text-sm; }
-  .table-base th { @apply bg-slate-50 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
-  .table-base td { @apply whitespace-nowrap px-4 py-3 text-slate-700; }
+  .label { @apply mb-1.5 block text-sm font-medium text-ink-700; }
+  .link { @apply rounded font-medium text-navy-600 underline-offset-2 hover:text-navy-800 hover:underline; }
+  .table-base { @apply min-w-full divide-y divide-line text-sm; }
+  .table-base th { @apply bg-slate-50 px-4 py-3 text-left text-xs font-semibold text-ink-500; }
+  .table-base td { @apply whitespace-nowrap px-4 py-3 text-ink-700; }
+  .num { font-variant-numeric: tabular-nums; }
+  .eyebrow { @apply text-sm font-semibold text-accent-600; }
+
+  /* Skeleton block with a moving sheen */
+  .skeleton { @apply relative overflow-hidden rounded-md bg-slate-200/70; }
+  .skeleton::after {
+    content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.65), transparent);
+    animation: shimmer 1.4s infinite;
+  }
+
+  /* Faint grid texture used on dark navy surfaces */
+  .bg-grid-dark {
+    background-image:
+      linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
+    background-size: 44px 44px;
+  }
+  .scrollbar-none { scrollbar-width: none; }
+  .scrollbar-none::-webkit-scrollbar { display: none; }
+}
+
+/* ===================== App-wide motion (animations session) =====================
+   Entrance motion uses fill-mode `backwards` on purpose: once the animation ends no
+   transform/opacity stays applied, so cards never become permanent stacking contexts
+   (dropdowns inside cards keep overlapping their neighbours) and nothing can stay hidden.
+   prefers-reduced-motion is handled by the base-layer rule above. */
+@keyframes fh-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes fh-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fh-grow-x { from { transform: scaleX(0); } to { transform: none; } }
+@keyframes fh-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes fh-ring { from { stroke-dashoffset: var(--ring-c); } }
+
+@layer components {
+  /* Cards and page headers rise in when a page (or tab, or filtered list) mounts. */
+  #main .card, #main .fh-enter { animation: fh-rise .42s cubic-bezier(.2,.7,.2,1) backwards; }
+  #main .card .card { animation: none; }
+  #main * > .card:nth-child(2) { animation-delay: 50ms; }
+  #main * > .card:nth-child(3) { animation-delay: 100ms; }
+  #main * > .card:nth-child(4) { animation-delay: 150ms; }
+  #main * > .card:nth-child(5) { animation-delay: 200ms; }
+  #main * > .card:nth-child(6) { animation-delay: 250ms; }
+  #main * > .card:nth-child(7) { animation-delay: 300ms; }
+  #main * > .card:nth-child(n+8) { animation-delay: 340ms; }
+  /* Table rows fade in one after another. */
+  #main tbody > tr { animation: fh-fade .35s ease-out backwards; }
+  #main tbody > tr:nth-child(2) { animation-delay: 30ms; }
+  #main tbody > tr:nth-child(3) { animation-delay: 60ms; }
+  #main tbody > tr:nth-child(4) { animation-delay: 90ms; }
+  #main tbody > tr:nth-child(5) { animation-delay: 120ms; }
+  #main tbody > tr:nth-child(6) { animation-delay: 150ms; }
+  #main tbody > tr:nth-child(n+7) { animation-delay: 180ms; }
+
+  /* Public pages: reveal cards as they scroll into view where the browser supports
+     scroll-driven animations; elsewhere the mount animation above applies. */
+  @supports (animation-timeline: view()) {
+    #main[data-scroll-reveal] .card {
+      animation: fh-rise linear backwards;
+      animation-delay: 0s;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+  }
+
+  /* Hover lift for interactive cards (uses `translate` so it never fights the entrance transform). */
+  .card-hover { transition-property: border-color, box-shadow, translate; transition-duration: .18s; }
+  .card-hover:hover { translate: 0 -2px; }
+
+  /* Bars grow from the left, sparklines draw, rings sweep. */
+  .fh-bar { transform-origin: left center; animation: fh-grow-x .7s cubic-bezier(.2,.7,.2,1) backwards; }
+  .fh-draw { stroke-dasharray: 1; animation: fh-draw .9s ease-out backwards; }
+  .fh-ring { animation: fh-ring .9s cubic-bezier(.2,.7,.2,1) backwards; }
 }

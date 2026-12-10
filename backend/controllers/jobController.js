@@ -23,6 +23,8 @@ export async function searchJobs(req, res) {
     budgetMax: num(q.budgetMax),
     deadlineBefore: q.deadlineBefore,
     postedWithin: num(q.postedWithin),
+    clientId: num(q.clientId),
+    excludeId: num(q.excludeId),
     sort: q.sort,
   }, pg);
   ok(res, rows, 'OK', pageMeta(pg, total));

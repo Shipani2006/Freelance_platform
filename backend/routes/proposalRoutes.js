@@ -27,6 +27,7 @@ router.put('/:id', authorize(ROLES.FREELANCER), validate([idParam, ...rules]), h
 router.patch('/:id/withdraw', authorize(ROLES.FREELANCER), validate([idParam]), h(c.withdrawProposal));
 router.patch('/:id/shortlist', authorize(ROLES.CLIENT), validate([idParam]), h(c.shortlistProposal));
 router.patch('/:id/reject', authorize(ROLES.CLIENT), validate([idParam]), h(c.rejectProposal));
+router.patch('/:id/unshortlist', authorize(ROLES.CLIENT), validate([idParam]), h(c.unshortlistProposal));
 router.post('/:id/accept', authorize(ROLES.CLIENT), validate([
   idParam,
   body('startDate').optional({ values: 'falsy' }).isISO8601(),

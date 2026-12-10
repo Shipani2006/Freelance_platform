@@ -14,12 +14,12 @@ Errors use `success: false`, a message and, for validation problems, `errors: [{
 
 | Status | Meaning |
 |---|---|
-| 400 | Bad request (e.g. invalid payment signature, disallowed file type) |
+| 400 | Validation failed (`errors[]` lists the fields), or a bad request such as an invalid payment signature or disallowed file type |
 | 401 | Missing, invalid or expired token |
 | 403 | Authenticated but not allowed (wrong role, not a party, suspended) |
 | 404 | Not found |
 | 409 | Conflict (duplicate email, proposal, review, order) |
-| 422 | Validation or business-rule failure |
+| 422 | Business-rule failure (e.g. milestone exceeds the agreed amount, contract not active) |
 | 429 | Rate limited |
 
 **Authentication:** `Authorization: Bearer <JWT>`. Tokens are returned by `/auth/register` and `/auth/login`.

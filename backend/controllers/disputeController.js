@@ -28,7 +28,9 @@ async function load(id, user) {
   const d = await queryOne(
     `SELECT d.*, c.title AS contract_title, c.contract_number, c.client_id, c.freelancer_id, c.status AS contract_status,
             m.title AS milestone_title, m.amount AS milestone_amount, m.status AS milestone_status,
-            rb.full_name AS raised_by_name, ag.full_name AS against_name, rv.full_name AS resolved_by_name
+            rb.full_name AS raised_by_name, ag.full_name AS against_name, rv.full_name AS resolved_by_name,
+            rb.avatar_url AS raised_by_avatar, rb.role AS raised_by_role, ag.avatar_url AS against_avatar, ag.role AS against_role,
+            c.agreed_amount, c.job_id
        FROM disputes d JOIN contracts c ON c.id = d.contract_id LEFT JOIN milestones m ON m.id = d.milestone_id
        JOIN users rb ON rb.id = d.raised_by JOIN users ag ON ag.id = d.against_user_id LEFT JOIN users rv ON rv.id = d.resolved_by
       WHERE d.id = ?`, [id]);
@@ -74,6 +76,18 @@ export async function listDisputes(req, res) {
   const where = [];
   const params = [];
   if (req.user.role !== 'admin') { where.push('(c.client_id = ? OR c.freelancer_id = ?)'); params.push(req.user.id, req.user.id); }
+  if (req.query.q) {
+    const like = `%${req.query.q}%`;
+    where.push('(d.reason LIKE ? OR c.title LIKE ? OR c.contract_number LIKE ? OR rb.full_name LIKE ? OR ag.full_name LIKE ?)');
+    params.push(like, like, like, like, like);
+  }
+  // Status counts for the tabs (same scope and search, before the status filter)
+  const scopeW = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const countRows = await query(
+    `SELECT d.status, COUNT(*) AS n FROM disputes d JOIN contracts c ON c.id = d.contract_id
+       JOIN users rb ON rb.id = d.raised_by JOIN users ag ON ag.id = d.against_user_id ${scopeW} GROUP BY d.status`, [...params]);
+  const counts = { all: 0, active: 0 };
+  countRows.forEach((r) => { counts[r.status] = Number(r.n); counts.all += Number(r.n); if (OPEN.includes(r.status)) counts.active += Number(r.n); });
   if (req.query.status === 'active') { where.push('d.status IN (?)'); params.push(OPEN); } else if (req.query.status) { where.push('d.status = ?'); params.push(req.query.status); }
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const base = `FROM disputes d JOIN contracts c ON c.id = d.contract_id LEFT JOIN milestones m ON m.id = d.milestone_id
@@ -81,10 +95,13 @@ export async function listDisputes(req, res) {
   const [{ total }] = await query(`SELECT COUNT(*) AS total ${base}`, params);
   const rows = await query(
     `SELECT d.id, d.contract_id, d.milestone_id, d.reason, d.status, d.resolution, d.created_at, d.updated_at, c.title AS contract_title, c.contract_number,
-            m.title AS milestone_title, m.amount AS milestone_amount, rb.full_name AS raised_by_name, ag.full_name AS against_name
+            m.title AS milestone_title, m.amount AS milestone_amount, rb.full_name AS raised_by_name, ag.full_name AS against_name,
+            d.raised_by, rb.avatar_url AS raised_by_avatar, rb.role AS raised_by_role,
+            (SELECT COUNT(*) FROM dispute_evidence e WHERE e.dispute_id = d.id) AS evidence_count,
+            (SELECT p.amount FROM payments p WHERE p.milestone_id = d.milestone_id AND p.status IN ('held','release_pending') LIMIT 1) AS held_amount
        ${base} ORDER BY FIELD(d.status,'open','under_review','awaiting_response','resolved','rejected'), d.created_at DESC LIMIT ? OFFSET ?`,
     [...params, pg.limit, pg.offset]);
-  ok(res, rows, 'OK', pageMeta(pg, total));
+  ok(res, rows, 'OK', { ...pageMeta(pg, total), counts });
 }
 
 export async function getDispute(req, res) {

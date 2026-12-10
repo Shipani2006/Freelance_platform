@@ -61,7 +61,7 @@ export async function myReviews(req, res) {
             SUM(ROUND(rating_overall) = 2) AS s2, SUM(ROUND(rating_overall) = 1) AS s1
        FROM reviews WHERE reviewee_id = ? AND is_hidden = 0`, [me]);
   const pending = await query(
-    `SELECT c.id, c.title, c.completed_at, u.full_name AS other_name FROM contracts c
+    `SELECT c.id, c.title, c.contract_number, c.agreed_amount, c.completed_at, u.id AS other_id, u.full_name AS other_name, u.avatar_url AS other_avatar, u.role AS other_role FROM contracts c
        JOIN users u ON u.id = IF(c.client_id = ?, c.freelancer_id, c.client_id)
       WHERE c.status = 'completed' AND (c.client_id = ? OR c.freelancer_id = ?)
         AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.contract_id = c.id AND r.reviewer_id = ?)

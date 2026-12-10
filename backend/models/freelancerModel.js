@@ -32,6 +32,7 @@ export async function search(f, { limit, offset }) {
   if (f.minRating !== undefined) { where.push('fp.rating_avg >= ?'); params.push(f.minRating); }
   if (f.minProjects !== undefined) { where.push('fp.completed_projects >= ?'); params.push(f.minProjects); }
   if (f.verified) where.push('fp.is_verified = 1');
+  if (f.excludeId) { where.push('u.id <> ?'); params.push(f.excludeId); }
 
   const whereSql = where.join(' AND ');
   const [{ total }] = await query(`SELECT COUNT(*) AS total FROM users u JOIN freelancer_profiles fp ON fp.user_id = u.id WHERE ${whereSql}`, params);
@@ -67,7 +68,7 @@ export async function getProfile(id) {
   );
   if (!profile) return null;
   await attachSkills([profile]);
-  const [portfolio, education, certifications, reviews, stats] = await Promise.all([
+  const [portfolio, education, certifications, reviews, stats, reviewSummary] = await Promise.all([
     query('SELECT * FROM portfolio_projects WHERE freelancer_id = ? ORDER BY created_at DESC', [id]),
     query('SELECT * FROM education WHERE freelancer_id = ? ORDER BY end_year DESC, start_year DESC', [id]),
     query('SELECT * FROM certifications WHERE freelancer_id = ? ORDER BY issue_date DESC', [id]),
@@ -83,8 +84,25 @@ export async function getProfile(id) {
               (SELECT COALESCE(SUM(freelancer_amount),0) FROM payments WHERE freelancer_id = ? AND status = 'released') AS total_earned`,
       [id, id],
     ),
+    reviewSummaryFor(id),
   ]);
-  return { ...profile, portfolio, education, certifications, reviews, stats };
+  return { ...profile, portfolio, education, certifications, reviews, stats, review_summary: reviewSummary };
+}
+
+/** Average per rating category plus star distribution for visible reviews of a user. */
+export async function reviewSummaryFor(userId) {
+  const row = await queryOne(
+    `SELECT COUNT(*) AS count, COALESCE(AVG(rating_overall),0) AS overall, COALESCE(AVG(rating_quality),0) AS quality,
+            COALESCE(AVG(rating_communication),0) AS communication, COALESCE(AVG(rating_timeliness),0) AS timeliness,
+            COALESCE(AVG(rating_professionalism),0) AS professionalism,
+            COALESCE(SUM(ROUND(rating_overall) = 5),0) AS s5, COALESCE(SUM(ROUND(rating_overall) = 4),0) AS s4,
+            COALESCE(SUM(ROUND(rating_overall) = 3),0) AS s3, COALESCE(SUM(ROUND(rating_overall) = 2),0) AS s2,
+            COALESCE(SUM(ROUND(rating_overall) = 1),0) AS s1
+       FROM reviews WHERE reviewee_id = ? AND is_hidden = 0`,
+    [userId],
+  );
+  Object.keys(row).forEach((k) => { row[k] = Number(row[k]); });
+  return row;
 }
 
 export const isComplete = (p, skillCount) => Boolean(p.title && p.bio && p.hourly_rate && skillCount > 0);

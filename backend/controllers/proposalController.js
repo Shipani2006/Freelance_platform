@@ -66,12 +66,15 @@ export async function myProposals(req, res) {
   const params = [req.user.id];
   if (req.query.status === 'active') where.push("p.status IN ('submitted','viewed','shortlisted')");
   else if (req.query.status) { where.push('p.status = ?'); params.push(req.query.status); }
+  if (req.query.q) { where.push('(j.title LIKE ? OR u.full_name LIKE ?)'); params.push(`%${req.query.q}%`, `%${req.query.q}%`); }
   const w = where.join(' AND ');
-  const [{ total }] = await query(`SELECT COUNT(*) AS total FROM proposals p WHERE ${w}`, params);
+  const [{ total }] = await query(`SELECT COUNT(*) AS total FROM proposals p JOIN jobs j ON j.id = p.job_id JOIN users u ON u.id = j.client_id WHERE ${w}`, params);
   const rows = await query(
-    `SELECT p.*, j.title AS job_title, j.status AS job_status, j.budget_type, j.budget_min, j.budget_max, u.full_name AS client_name,
-            (SELECT id FROM contracts c WHERE c.proposal_id = p.id) AS contract_id
-       FROM proposals p JOIN jobs j ON j.id = p.job_id JOIN users u ON u.id = j.client_id
+    `SELECT p.*, j.title AS job_title, j.status AS job_status, j.budget_type, j.budget_min, j.budget_max, j.proposals_count, j.client_id,
+            u.full_name AS client_name, u.avatar_url AS client_avatar, cp.company_name AS client_company,
+            (SELECT id FROM contracts c WHERE c.proposal_id = p.id) AS contract_id,
+            (SELECT status FROM contracts c WHERE c.proposal_id = p.id) AS contract_status
+       FROM proposals p JOIN jobs j ON j.id = p.job_id JOIN users u ON u.id = j.client_id LEFT JOIN client_profiles cp ON cp.user_id = u.id
       WHERE ${w} ORDER BY p.updated_at DESC LIMIT ? OFFSET ?`,
     [...params, pg.limit, pg.offset],
   );
@@ -185,4 +188,14 @@ export async function acceptProposal(req, res) {
   });
   notify(req.user.id, { type: 'contract_created', title: 'Contract created', message: `Contract ${contract.contract_number} was sent to ${p.freelancer_name}.`, url: `/contracts/${contract.id}` });
   created(res, contract, 'Proposal accepted - contract sent to the freelancer');
+}
+
+/** Move a shortlisted proposal back to the regular (viewed) pile. */
+export async function unshortlistProposal(req, res) {
+  const { p, isClient } = await loadForParty(req);
+  if (!isClient) throw ApiError.forbidden('Only the job owner can do this');
+  if (p.status !== 'shortlisted') throw ApiError.unprocessable('Only shortlisted proposals can be removed from the shortlist');
+  await query("UPDATE proposals SET status = 'viewed' WHERE id = ?", [p.id]);
+  logReq(req, 'proposal.unshortlist', 'proposal', p.id);
+  ok(res, { ...p, status: 'viewed' }, 'Removed from shortlist');
 }

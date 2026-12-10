@@ -46,8 +46,14 @@ export function SocketProvider({ children }) {
       if (n.type !== 'message_received') toast(n.title, { icon: '🔔' });
     });
     s.on('message:new', (m) => {
-      if (m.sender_id !== user.id && activeConversation.current !== m.conversation_id) setUnreadMessages((c) => c + 1);
+      if (m.sender_id !== user.id && activeConversation.current !== m.conversation_id) {
+        setUnreadMessages((c) => c + 1);
+        if (!window.location.pathname.startsWith('/messages')) {
+          toast(`${m.sender_name}: ${m.body ? m.body.slice(0, 80) : 'sent a file'}`, { id: `msg-${m.conversation_id}` });
+        }
+      }
     });
+    s.on('connect', refreshCounts);
     return () => { s.disconnect(); };
   }, [user, refreshCounts]);
 

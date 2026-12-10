@@ -26,6 +26,9 @@ export async function listConversations(req, res) {
             u.id AS other_id, u.full_name AS other_name, u.avatar_url AS other_avatar, u.role AS other_role,
             (SELECT body FROM messages m WHERE m.conversation_id = cv.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS last_body,
             (SELECT sender_id FROM messages m WHERE m.conversation_id = cv.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS last_sender_id,
+            (SELECT COUNT(*) FROM message_attachments a JOIN messages m ON m.id = a.message_id
+              WHERE m.id = (SELECT id FROM messages m2 WHERE m2.conversation_id = cv.id ORDER BY m2.created_at DESC, m2.id DESC LIMIT 1)) AS last_files,
+            ct.status AS contract_status,
             (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = cv.id AND m.sender_id <> ? AND m.read_at IS NULL) AS unread
        FROM conversations cv
        JOIN conversation_participants me ON me.conversation_id = cv.id AND me.user_id = ?

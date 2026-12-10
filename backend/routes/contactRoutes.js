@@ -9,8 +9,20 @@ import { ok } from '../utils/response.js';
 import { sendEmail } from '../services/emailService.js';
 import { notify } from '../services/notificationService.js';
 import { logActivity } from '../services/activityService.js';
+import { getSettings } from '../services/settingsService.js';
 
 const router = Router();
+
+/** Public, non-sensitive platform terms shown on the About/Contact pages (whitelisted keys only). */
+router.get('/info', h(async (_req, res) => {
+  const s = await getSettings();
+  ok(res, {
+    platformFeePercent: Number(s.platform_fee_percent),
+    currency: s.currency,
+    minJobBudget: Number(s.min_job_budget),
+    maxProposalsPerDay: Number(s.max_proposals_per_day),
+  });
+}));
 
 router.post('/', authLimiter, validate([
   body('name').trim().isLength({ min: 2, max: 120 }).withMessage('Enter your name'),

@@ -2,7 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import PublicLayout from '../layouts/PublicLayout.jsx';
 import AuthLayout from '../layouts/AuthLayout.jsx';
 import DashboardLayout from '../layouts/DashboardLayout.jsx';
-import ProtectedRoute, { GuestRoute } from './ProtectedRoute.jsx';
+import ProtectedRoute, { GuestRoute, RoleHome } from './ProtectedRoute.jsx';
 import Login from '../pages/auth/Login.jsx';
 import Register from '../pages/auth/Register.jsx';
 import ForgotPassword from '../pages/auth/ForgotPassword.jsx';
@@ -122,6 +122,7 @@ export default function AppRoutes() {
       </Route>
 
       <Route element={<ProtectedRoute />}>
+        <Route path="/dashboard" element={<RoleHome />} />
         <Route element={<DashboardLayout />}>
           <Route path="/messages" element={<Messages />} />
           <Route path="/notifications" element={<Notifications />} />

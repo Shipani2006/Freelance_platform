@@ -77,7 +77,7 @@ async function main() {
   const dup = await call('POST', '/auth/register', { body: { fullName: 'Dup', email: c.email, password: PASSWORD, confirmPassword: PASSWORD, role: 'client' } });
   expectStatus('duplicate email rejected', dup, 409);
   const weak = await call('POST', '/auth/register', { body: { fullName: 'Weak', email: `weak-${RUN}@example.test`, password: 'short', confirmPassword: 'short', role: 'client' } });
-  expectStatus('weak password rejected', weak, 422);
+  expectStatus('weak password rejected', weak, 400);
   const badLogin = await call('POST', '/auth/login', { body: { email: c.email, password: 'Wrong1234' } });
   expectStatus('wrong password rejected', badLogin, 401);
   const cl = await call('POST', '/auth/login', { body: { email: c.email, password: PASSWORD } });
@@ -113,8 +113,8 @@ async function main() {
 
   section('Jobs');
   const jobBody = { title: `E2E marketplace build ${RUN}`, description: 'Build a responsive marketplace with milestones, payments and messaging. '.repeat(2), categoryId: cats.data[0].id, experienceLevel: 'expert', budgetType: 'fixed', budgetMin: 10000, budgetMax: 20000, deliveryDays: 30, skills: skillIds, publish: true };
-  expectStatus('budget below platform minimum rejected', await call('POST', '/jobs', { token: CT, body: { ...jobBody, budgetMin: 10, budgetMax: 20 } }), 422);
-  expectStatus('max < min rejected', await call('POST', '/jobs', { token: CT, body: { ...jobBody, budgetMin: 5000, budgetMax: 1000 } }), 422);
+  expectStatus('budget below platform minimum rejected', await call('POST', '/jobs', { token: CT, body: { ...jobBody, budgetMin: 10, budgetMax: 20 } }), 400);
+  expectStatus('max < min rejected', await call('POST', '/jobs', { token: CT, body: { ...jobBody, budgetMin: 5000, budgetMax: 1000 } }), 400);
   const job = await call('POST', '/jobs', { token: CT, body: jobBody });
   expectStatus('job published', job, 201);
   const jobId = job.data?.id;
@@ -188,7 +188,7 @@ async function main() {
   const approve = await call('POST', `/milestones/${m1.data?.id}/approve`, { token: CT, body: { feedback: 'Great work' } });
   expectStatus('approved -> payment released', approve, 200);
   const pays = await call('GET', `/payments?contractId=${contractId}`, { token: FT });
-  const released = pays.data?.find((p) => p.milestone_id === m1.data?.id);
+  const released = pays.data?.find((p) => p.milestone_id === m1.data?.id && p.status === 'released');
   check('payment status released', released?.status === 'released');
   const ledger = await call('GET', '/payments/transactions', { token: FT });
   check('freelancer ledger has release credit', ledger.data?.some((t) => t.type === 'release' && Math.abs(Number(t.amount) - Number(released?.freelancer_amount)) < 0.01));
@@ -208,7 +208,7 @@ async function main() {
   expectStatus('mark conversation read', await call('PATCH', `/conversations/${conv.data?.id}/read`, { token: FT }), 200);
   const msgs = await call('GET', `/conversations/${conv.data?.id}/messages`, { token: CT });
   check('read receipt stored', msgs.data?.messages?.find((m) => m.id === msg.data?.id)?.read_at);
-  expectStatus('outsider cannot read conversation', await call('GET', `/conversations/${conv.data?.id}/messages`, { token: AT }), 403);
+  expectStatus('outsider cannot read conversation', await call('GET', `/conversations/${conv.data?.id}/messages`, { token: stranger.data?.token }), 403);
   const notes = await call('GET', '/notifications', { token: FT });
   check('freelancer received notifications', notes.data?.length > 0 && notes.data.some((n) => n.type === 'payment_released'));
   expectStatus('mark all notifications read', await call('PATCH', '/notifications/read-all', { token: FT }), 200);
@@ -229,7 +229,10 @@ async function main() {
   expectStatus('admin refunds client', await call('POST', `/disputes/${disp.data?.id}/resolve`, { token: AT, body: { resolution: 'refund_to_client', notes: 'Work on milestone 2 never started; refunding the client.' } }), 200);
   const finalC = await call('GET', `/contracts/${contractId}`, { token: CT });
   check('milestone 2 refunded', finalC.data?.milestones?.find((m) => m.id === m2.data?.id)?.status === 'refunded');
-  check('contract auto-completed after all milestones settled', finalC.data?.status === 'completed', `(status ${finalC.data?.status})`);
+  check('contract back to active (refunded budget can be re-planned)', finalC.data?.status === 'active', `(status ${finalC.data?.status})`);
+  expectStatus('freelancer cannot complete the contract', await call('POST', `/contracts/${contractId}/complete`, { token: FT }), 403);
+  expectStatus('client completes the contract', await call('POST', `/contracts/${contractId}/complete`, { token: CT }), 200);
+  check('contract completed', (await call('GET', `/contracts/${contractId}`, { token: CT })).data?.status === 'completed');
 
   section('Reviews');
   const rv = { contractId, quality: 5, communication: 4, timeliness: 4, professionalism: 5, comment: 'Solid work on milestone one.' };
@@ -252,7 +255,7 @@ async function main() {
   section('Admin');
   const settings = await call('GET', '/admin/settings', { token: AT });
   const originalFee = settings.data?.values?.platform_fee_percent;
-  expectStatus('invalid fee rejected', await call('PUT', '/admin/settings', { token: AT, body: { platform_fee_percent: 80 } }), 422);
+  expectStatus('invalid fee rejected', await call('PUT', '/admin/settings', { token: AT, body: { platform_fee_percent: 80 } }), 400);
   expectStatus('fee updated', await call('PUT', '/admin/settings', { token: AT, body: { platform_fee_percent: 12 } }), 200);
   expectStatus('fee restored', await call('PUT', '/admin/settings', { token: AT, body: { platform_fee_percent: originalFee } }), 200);
   expectStatus('admin removes job', await call('PATCH', `/admin/jobs/${jobId}/moderate`, { token: AT, body: { removed: true, reason: 'E2E moderation test' } }), 200);

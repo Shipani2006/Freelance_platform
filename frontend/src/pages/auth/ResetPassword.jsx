@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { KeyRound, Link2Off } from 'lucide-react';
 import { authService } from '../../services/authService.js';
 import { errorMessage } from '../../services/api.js';
 import Button from '../../components/ui/Button.jsx';
-import { Input } from '../../components/ui/Field.jsx';
-import { validatePassword } from './Register.jsx';
+import { PasswordMeter, validatePassword } from './Register.jsx';
+import { PasswordInput } from './Login.jsx';
 
 export default function ResetPassword() {
   const [params] = useSearchParams();
@@ -14,6 +15,7 @@ export default function ResetPassword() {
   const [form, setForm] = useState({ password: '', confirmPassword: '' });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  useEffect(() => { document.title = 'Choose a new password - FreelanceHub'; }, []);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -26,7 +28,7 @@ export default function ResetPassword() {
     setLoading(true);
     try {
       await authService.resetPassword({ token, ...form });
-      toast.success('Password updated. Please log in.');
+      toast.success('Password updated. Log in with your new password.');
       navigate('/login');
     } catch (err) {
       toast.error(errorMessage(err));
@@ -36,17 +38,30 @@ export default function ResetPassword() {
   };
 
   if (!token) {
-    return <p className="text-sm">This reset link is invalid. <Link to="/forgot-password" className="link">Request a new one</Link>.</p>;
+    return (
+      <div className="text-center">
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-600"><Link2Off className="h-7 w-7" aria-hidden="true" /></span>
+        <h1 className="mt-5 text-display-sm font-bold">This reset link is not valid</h1>
+        <p className="mt-2 text-sm text-ink-500">The link is incomplete or has expired. Request a new one to continue.</p>
+        <Button to="/forgot-password" className="mt-8">Request a new link</Button>
+      </div>
+    );
   }
 
   return (
     <>
-      <h1 className="text-3xl font-bold">Choose a new password</h1>
-      <form onSubmit={submit} className="mt-8 space-y-4" noValidate>
-        <Input label="New password" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} error={errors.password} autoComplete="new-password" required />
-        <Input label="Confirm password" type="password" value={form.confirmPassword} onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })} error={errors.confirmPassword} autoComplete="new-password" required />
-        <Button type="submit" className="w-full" size="lg" loading={loading}>Update password</Button>
+      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-navy-50 text-navy-700"><KeyRound className="h-6 w-6" aria-hidden="true" /></span>
+      <h1 className="mt-5 text-display-sm font-bold sm:text-display-md">Choose a new password</h1>
+      <p className="mt-2 text-sm text-ink-500">Use at least 8 characters with letters and numbers.</p>
+      <form onSubmit={submit} className="mt-8 space-y-5" noValidate>
+        <div>
+          <PasswordInput label="New password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} error={errors.password} autoComplete="new-password" />
+          <PasswordMeter value={form.password} />
+        </div>
+        <PasswordInput label="Confirm password" value={form.confirmPassword} onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })} error={errors.confirmPassword} autoComplete="new-password" />
+        <Button type="submit" full size="lg" loading={loading}>Update password</Button>
       </form>
+      <p className="mt-6 text-center text-sm"><Link to="/login" className="link">Back to log in</Link></p>
     </>
   );
 }

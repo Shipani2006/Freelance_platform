@@ -22,7 +22,11 @@ const milestoneRules = [
     .custom((v) => v.slice(0, 10) >= today()).withMessage('Due date cannot be in the past'),
 ];
 
-contractsRouter.get('/', validate([q('status').optional({ values: 'falsy' }).isIn(['pending', 'active', 'completed', 'cancelled', 'disputed'])]), h(c.listContracts));
+contractsRouter.get('/', validate([
+  q('status').optional({ values: 'falsy' }).isIn(['pending', 'active', 'completed', 'cancelled', 'disputed']),
+  q('sort').optional({ values: 'falsy' }).isIn(['recent', 'newest', 'oldest', 'amount_high', 'amount_low', 'due']),
+  q('q').optional().isString().isLength({ max: 100 }),
+]), h(c.listContracts));
 contractsRouter.get('/:id', validate([idParam]), h(c.getContract));
 contractsRouter.post('/:id/accept', authorize(ROLES.FREELANCER), validate([idParam]), h(c.acceptContract));
 contractsRouter.post('/:id/decline', authorize(ROLES.FREELANCER, ROLES.CLIENT), validate([idParam, body('reason').optional().trim().isLength({ max: 500 })]), h(c.declineContract));

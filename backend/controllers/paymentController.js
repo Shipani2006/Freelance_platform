@@ -115,10 +115,24 @@ export async function listPayments(req, res) {
   if (req.query.contractId) { where.push('p.contract_id = ?'); params.push(Number(req.query.contractId)); }
   if (req.query.from) { where.push('p.created_at >= ?'); params.push(req.query.from); }
   if (req.query.to) { where.push('p.created_at < DATE_ADD(?, INTERVAL 1 DAY)'); params.push(req.query.to); }
-  if (req.query.q) { where.push('(p.receipt_number LIKE ? OR c.title LIKE ? OR m.title LIKE ?)'); params.push(`%${req.query.q}%`, `%${req.query.q}%`, `%${req.query.q}%`); }
+  if (req.query.gateway) { where.push('p.gateway = ?'); params.push(req.query.gateway); }
+  if (req.query.q) {
+    where.push('(p.receipt_number LIKE ? OR c.title LIKE ? OR m.title LIKE ? OR cu.full_name LIKE ? OR fu.full_name LIKE ?)');
+    params.push(...Array(5).fill(`%${req.query.q}%`));
+  }
   const w = `WHERE ${where.join(' AND ')}`;
   const base = `FROM payments p JOIN milestones m ON m.id = p.milestone_id JOIN contracts c ON c.id = p.contract_id
                 JOIN users cu ON cu.id = p.client_id JOIN users fu ON fu.id = p.freelancer_id ${w}`;
+  if (req.query.format === 'csv') {
+    const all = await query(
+      `SELECT p.receipt_number, p.created_at, p.paid_at, p.released_at, p.refunded_at, c.contract_number, c.title AS contract, m.title AS milestone,
+              cu.full_name AS client, fu.full_name AS freelancer, p.amount, p.platform_fee, p.freelancer_amount, p.currency, p.gateway, p.status, p.failure_reason
+         ${base} ORDER BY p.created_at DESC LIMIT 5000`, params);
+    logReq(req, 'payment.exported', 'payment', null, { rows: all.length });
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="payments-${new Date().toISOString().slice(0, 10)}.csv"`);
+    return res.send(toCsv(all));
+  }
   const [{ total }] = await query(`SELECT COUNT(*) AS total ${base}`, params);
   const rows = await query(
     `SELECT p.id, p.receipt_number, p.amount, p.platform_fee, p.freelancer_amount, p.currency, p.gateway, p.gateway_order_id, p.gateway_payment_id,
@@ -131,13 +145,18 @@ export async function listPayments(req, res) {
   const summary = await queryOne(
     `SELECT COALESCE(SUM(CASE WHEN status IN ('held','release_pending','released','refunded') THEN amount END),0) AS total_paid,
             COALESCE(SUM(CASE WHEN status IN ('held','release_pending') THEN amount END),0) AS held,
+            COALESCE(SUM(CASE WHEN status IN ('held','release_pending') THEN freelancer_amount END),0) AS held_net,
+            COALESCE(SUM(CASE WHEN status = 'pending' THEN amount END),0) AS pending_checkout,
             COALESCE(SUM(CASE WHEN status = 'released' THEN amount END),0) AS released_gross,
             COALESCE(SUM(CASE WHEN status = 'released' THEN freelancer_amount END),0) AS released_net,
             COALESCE(SUM(CASE WHEN status = 'released' THEN platform_fee END),0) AS fees,
             COALESCE(SUM(CASE WHEN status = 'refunded' THEN amount END),0) AS refunded,
             SUM(status = 'failed') AS failed_count
        FROM payments p WHERE ${sc}`, sp);
-  ok(res, rows, 'OK', { ...pageMeta(pg, total), summary });
+  const statusRows = await query(`SELECT p.status, COUNT(*) AS n FROM payments p WHERE ${sc} GROUP BY p.status`, sp);
+  const counts = { all: 0 };
+  statusRows.forEach((r) => { counts[r.status] = Number(r.n); counts.all += Number(r.n); });
+  return ok(res, rows, 'OK', { ...pageMeta(pg, total), summary, counts });
 }
 
 async function loadPayment(id, user) {

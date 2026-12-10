@@ -47,30 +47,61 @@ async function assertBudget(contractId, agreed, amount, excludeId = 0, conn) {
 }
 
 // ---------------------------------------------------------------- contracts
+const CONTRACT_SORTS = {
+  recent: "FIELD(c.status,'pending','active','disputed','completed','cancelled'), c.updated_at DESC",
+  newest: 'c.created_at DESC',
+  oldest: 'c.created_at ASC',
+  amount_high: 'c.agreed_amount DESC',
+  amount_low: 'c.agreed_amount ASC',
+  due: 'next_due IS NULL, next_due ASC',
+};
+
 export async function listContracts(req, res) {
   const pg = getPagination(req.query, 10, 50);
-  const where = [];
-  const params = [];
-  if (req.user.role === 'client') { where.push('c.client_id = ?'); params.push(req.user.id); }
-  else if (req.user.role === 'freelancer') { where.push('c.freelancer_id = ?'); params.push(req.user.id); }
+  const scope = [];
+  const scopeParams = [];
+  if (req.user.role === 'client') { scope.push('c.client_id = ?'); scopeParams.push(req.user.id); }
+  else if (req.user.role === 'freelancer') { scope.push('c.freelancer_id = ?'); scopeParams.push(req.user.id); }
+  if (req.query.q) {
+    scope.push('(c.title LIKE ? OR c.contract_number LIKE ? OR cu.full_name LIKE ? OR fu.full_name LIKE ?)');
+    scopeParams.push(...Array(4).fill(`%${req.query.q}%`));
+  }
+  const where = [...scope];
+  const params = [...scopeParams];
   if (req.query.status) { where.push('c.status = ?'); params.push(req.query.status); }
-  if (req.query.q) { where.push('(c.title LIKE ? OR c.contract_number LIKE ?)'); params.push(`%${req.query.q}%`, `%${req.query.q}%`); }
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const sw = scope.length ? `WHERE ${scope.join(' AND ')}` : '';
+  const from = 'FROM contracts c JOIN users cu ON cu.id = c.client_id JOIN users fu ON fu.id = c.freelancer_id';
 
-  const [{ total }] = await query(`SELECT COUNT(*) AS total FROM contracts c ${w}`, params);
+  const [[{ total }], countRows] = await Promise.all([
+    query(`SELECT COUNT(*) AS total ${from} ${w}`, params),
+    query(`SELECT c.status, COUNT(*) AS n ${from} ${sw} GROUP BY c.status`, scopeParams),
+  ]);
+  const counts = { all: 0 };
+  countRows.forEach((r) => { counts[r.status] = Number(r.n); counts.all += Number(r.n); });
+
   const rows = await query(
-    `SELECT c.id, c.contract_number, c.job_id, c.title, c.agreed_amount, c.status, c.start_date, c.expected_end_date, c.created_at, c.completed_at,
+    `SELECT c.id, c.contract_number, c.job_id, c.title, c.agreed_amount, c.status, c.start_date, c.expected_end_date, c.created_at, c.updated_at, c.completed_at,
             c.client_id, cu.full_name AS client_name, cu.avatar_url AS client_avatar,
             c.freelancer_id, fu.full_name AS freelancer_name, fu.avatar_url AS freelancer_avatar,
             (SELECT COUNT(*) FROM milestones m WHERE m.contract_id = c.id) AS milestone_count,
             (SELECT COUNT(*) FROM milestones m WHERE m.contract_id = c.id AND m.status = 'released') AS milestones_released,
+            (SELECT COUNT(*) FROM milestones m WHERE m.contract_id = c.id AND m.status = 'pending') AS milestones_unfunded,
+            (SELECT COUNT(*) FROM milestones m WHERE m.contract_id = c.id AND m.status = 'funded') AS milestones_funded,
+            (SELECT COUNT(*) FROM milestones m WHERE m.contract_id = c.id AND m.status = 'submitted') AS milestones_submitted,
+            (SELECT COUNT(*) FROM milestones m WHERE m.contract_id = c.id AND m.status = 'revision_requested') AS milestones_revision,
+            (SELECT COALESCE(SUM(m.amount),0) FROM milestones m WHERE m.contract_id = c.id AND m.status <> 'refunded') AS amount_allocated,
+            (SELECT MIN(m.due_date) FROM milestones m WHERE m.contract_id = c.id AND m.status NOT IN ('approved','released','refunded')) AS next_due,
+            (SELECT m.title FROM milestones m WHERE m.contract_id = c.id AND m.status NOT IN ('approved','released','refunded') ORDER BY m.sequence_no, m.id LIMIT 1) AS next_milestone,
             (SELECT COALESCE(SUM(p.amount),0) FROM payments p WHERE p.contract_id = c.id AND p.status = 'released') AS amount_released,
-            (SELECT COALESCE(SUM(p.amount),0) FROM payments p WHERE p.contract_id = c.id AND p.status IN ('held','release_pending')) AS amount_held
-       FROM contracts c JOIN users cu ON cu.id = c.client_id JOIN users fu ON fu.id = c.freelancer_id
-       ${w} ORDER BY FIELD(c.status,'pending','active','disputed','completed','cancelled'), c.updated_at DESC LIMIT ? OFFSET ?`,
-    [...params, pg.limit, pg.offset],
+            (SELECT COALESCE(SUM(p.amount),0) FROM payments p WHERE p.contract_id = c.id AND p.status IN ('held','release_pending')) AS amount_held,
+            (SELECT COALESCE(SUM(p.amount),0) FROM payments p WHERE p.contract_id = c.id AND p.status = 'refunded') AS amount_refunded,
+            (SELECT COUNT(*) FROM disputes d WHERE d.contract_id = c.id AND d.${OPEN_DISPUTE}) AS open_disputes,
+            (SELECT COUNT(*) FROM reviews r WHERE r.contract_id = c.id AND r.reviewer_id = ?) AS my_reviews
+       ${from} ${w} ORDER BY ${CONTRACT_SORTS[req.query.sort] || CONTRACT_SORTS.recent} LIMIT ? OFFSET ?`,
+    [req.user.id, ...params, pg.limit, pg.offset],
   );
-  ok(res, rows, 'OK', pageMeta(pg, total));
+  ok(res, rows, 'OK', { ...pageMeta(pg, total), counts });
 }
 
 export async function getContract(req, res) {

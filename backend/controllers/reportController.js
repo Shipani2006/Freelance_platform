@@ -122,29 +122,91 @@ export async function exportReport(req, res) {
     return res.send(toCsv(r.rows));
   }
 
-  const doc = new PDFDocument({ size: 'A4', margin: 40 });
+  const doc = new PDFDocument({ size: 'A4', margin: 40, bufferPages: true });
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="report-${req.user.role}-${stamp}.pdf"`);
   doc.pipe(res);
-  doc.fillColor('#0f2744').fontSize(20).text(`FreelanceHub - ${r.title}`);
-  doc.fillColor('#64748b').fontSize(9).text(`${req.user.full_name} · last ${months} months · generated ${new Date().toLocaleString('en-IN')}`);
-  doc.moveDown();
-  doc.fillColor('#0f172a').fontSize(13).text('Summary');
-  doc.fontSize(10);
-  Object.entries(r.summary).forEach(([k, v]) => doc.fillColor('#475569').text(`${k.replace(/_/g, ' ')}: `, { continued: true }).fillColor('#0f172a').text(String(typeof v === 'number' && !Number.isInteger(v) ? v.toFixed(2) : v)));
+  const L = 40;
+  const W = 515;
+  const ink = '#0f172a';
+  const muted = '#64748b';
+  const isMoneyKey = (k) => /earned|fees|pending|spent|held|refunded|revenue|volume|gross|fee|net|amount/.test(k);
+  const fmt = (k, v) => {
+    if (v === null || v === undefined) return '-';
+    if (k === 'success_rate') return `${v}%`;
+    if (isMoneyKey(k) && !Number.isNaN(Number(v))) return `INR ${Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+    if (v instanceof Date) return v.toISOString().slice(0, 10);
+    if (/date/.test(k) && v) return String(v).slice(0, 10);
+    return String(v);
+  };
+
+  // Title block
+  doc.rect(0, 0, 595, 70).fill('#0f2a4a');
+  doc.fillColor('#ffffff').fontSize(18).text(`FreelanceHub - ${r.title}`, L, 22);
+  doc.fillColor('#aec3df').fontSize(9).text(`${req.user.full_name}  |  last ${months} months  |  generated ${new Date().toLocaleString('en-IN')}`, L, 46);
+  doc.y = 90;
+
+  // Summary tiles (3 per row)
+  const entries = Object.entries(r.summary);
+  const tileW = (W - 20) / 3;
+  entries.forEach(([k, v], i) => {
+    const x = L + (i % 3) * (tileW + 10);
+    const y = 90 + Math.floor(i / 3) * 52;
+    doc.roundedRect(x, y, tileW, 44, 6).fill('#f1f5f9');
+    doc.fillColor(muted).fontSize(8).text(k.replace(/_/g, ' '), x + 10, y + 8, { width: tileW - 20 });
+    doc.fillColor(ink).fontSize(13).text(fmt(k, v), x + 10, y + 20, { width: tileW - 20 });
+  });
+  doc.y = 90 + Math.ceil(entries.length / 3) * 52 + 10;
+
+  // Monthly bar chart
   const seriesKey = Object.keys(r.charts).find((k) => Array.isArray(r.charts[k]) && r.charts[k][0]?.month);
   if (seriesKey) {
-    doc.moveDown().fontSize(13).fillColor('#0f172a').text(`Monthly ${seriesKey}`);
-    doc.fontSize(10);
-    r.charts[seriesKey].forEach((p) => doc.fillColor('#475569').text(`${p.month}: `, { continued: true }).fillColor('#0f172a').text(Number(p.value).toFixed(2)));
+    const series = r.charts[seriesKey];
+    const max = Math.max(1, ...series.map((p) => Number(p.value)));
+    doc.fillColor(ink).fontSize(12).text(`Monthly ${seriesKey}`, L, doc.y);
+    const top = doc.y + 8;
+    const h = 110;
+    const bw = W / series.length;
+    doc.moveTo(L, top + h).lineTo(L + W, top + h).strokeColor('#e2e8f0').stroke();
+    series.forEach((p, i) => {
+      const bh = (Number(p.value) / max) * (h - 14);
+      const x = L + i * bw + bw * 0.2;
+      if (bh > 0) doc.rect(x, top + h - bh, bw * 0.6, bh).fill('#2f5a94');
+      doc.fillColor(muted).fontSize(6).text(p.month, L + i * bw, top + h + 3, { width: bw, align: 'center' });
+    });
+    doc.fillColor(muted).fontSize(7).text(`max ${fmt(seriesKey, max)}`, L, top - 2, { width: W, align: 'right' });
+    doc.y = top + h + 22;
   }
-  doc.moveDown().fontSize(13).fillColor('#0f172a').text(`Transactions (${r.rows.length})`);
-  doc.fontSize(8).fillColor('#334155');
-  if (!r.rows.length) doc.text('No transactions in this period.');
-  r.rows.slice(0, 300).forEach((row) => {
-    doc.text(Object.values(row).map((v) => (v === null || v === undefined ? '-' : String(v))).join('  |  '), { width: 515 });
-  });
-  if (r.rows.length > 300) doc.text(`… ${r.rows.length - 300} more rows - use the CSV export for the full list.`);
+
+  // Transactions table
+  doc.fillColor(ink).fontSize(12).text(`Transactions (${r.rows.length})`, L, doc.y);
+  doc.moveDown(0.4);
+  if (!r.rows.length) {
+    doc.fillColor(muted).fontSize(9).text('No transactions in this period.');
+  } else {
+    const cols = Object.keys(r.rows[0]);
+    const colW = W / cols.length;
+    const header = () => {
+      const y = doc.y;
+      doc.rect(L, y, W, 16).fill('#e2e8f0');
+      cols.forEach((c, i) => doc.fillColor('#334155').fontSize(7).text(c.replace(/_/g, ' '), L + i * colW + 3, y + 5, { width: colW - 6, lineBreak: false, ellipsis: true }));
+      doc.y = y + 18;
+    };
+    header();
+    r.rows.slice(0, 400).forEach((row, ri) => {
+      if (doc.y > 790) { doc.addPage(); doc.y = 40; header(); }
+      const y = doc.y;
+      if (ri % 2) doc.rect(L, y - 2, W, 14).fill('#f8fafc');
+      cols.forEach((c, i) => doc.fillColor(ink).fontSize(7).text(fmt(c, row[c]), L + i * colW + 3, y + 1, { width: colW - 6, lineBreak: false, ellipsis: true }));
+      doc.y = y + 14;
+    });
+    if (r.rows.length > 400) doc.moveDown().fillColor(muted).fontSize(8).text(`${r.rows.length - 400} more rows - use the CSV export for the full list.`, L);
+  }
+  const range = doc.bufferedPageRange();
+  for (let i = range.start; i < range.start + range.count; i += 1) {
+    doc.switchToPage(i);
+    doc.fillColor('#94a3b8').fontSize(7).text(`Page ${i + 1} of ${range.count}`, L, 815, { width: W, align: 'right', lineBreak: false });
+  }
   doc.end();
   return undefined;
 }
