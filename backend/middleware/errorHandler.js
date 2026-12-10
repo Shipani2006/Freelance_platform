@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import multer from 'multer';
 import { env } from '../config/env.js';
 
@@ -6,7 +7,11 @@ export function notFound(req, res) {
 }
 
 // eslint-disable-next-line no-unused-vars
-export function errorHandler(err, _req, res, _next) {
+export function errorHandler(err, req, res, _next) {
+  // Remove files uploaded by a request that failed (validation, permissions, state checks...)
+  const uploaded = [req.file, ...(Array.isArray(req.files) ? req.files : Object.values(req.files || {}).flat())].filter(Boolean);
+  uploaded.forEach((f) => f.path && fs.unlink(f.path, () => {}));
+
   let status = err.statusCode || 500;
   let message = err.message;
   let errors = err.errors;

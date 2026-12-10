@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import PublicLayout from '../layouts/PublicLayout.jsx';
 import AuthLayout from '../layouts/AuthLayout.jsx';
 import DashboardLayout from '../layouts/DashboardLayout.jsx';
@@ -9,12 +9,44 @@ import ForgotPassword from '../pages/auth/ForgotPassword.jsx';
 import ResetPassword from '../pages/auth/ResetPassword.jsx';
 import VerifyEmail from '../pages/auth/VerifyEmail.jsx';
 import NotFound from '../pages/shared/NotFound.jsx';
+import ComingSoon from '../pages/shared/ComingSoon.jsx';
+import Home from '../pages/public/Home.jsx';
+import BrowseJobs from '../pages/public/BrowseJobs.jsx';
+import JobDetails from '../pages/public/JobDetails.jsx';
+import FindFreelancers from '../pages/public/FindFreelancers.jsx';
+import FreelancerProfile from '../pages/public/FreelancerProfile.jsx';
+import ClientPublicProfile from '../pages/public/ClientPublicProfile.jsx';
+import About from '../pages/public/About.jsx';
+import Contact from '../pages/public/Contact.jsx';
+import ClientDashboard from '../pages/client/ClientDashboard.jsx';
+import ClientProfile from '../pages/client/ClientProfile.jsx';
+import PostJob from '../pages/client/PostJob.jsx';
+import MyJobs from '../pages/client/MyJobs.jsx';
+import JobProposals from '../pages/client/JobProposals.jsx';
+import FreelancerDashboard from '../pages/freelancer/FreelancerDashboard.jsx';
+import EditProfile from '../pages/freelancer/EditProfile.jsx';
+import Portfolio from '../pages/freelancer/Portfolio.jsx';
+import SubmitProposal from '../pages/freelancer/SubmitProposal.jsx';
+import MyProposals from '../pages/freelancer/MyProposals.jsx';
+import AdminDashboard from '../pages/admin/AdminDashboard.jsx';
+
+const CLIENT = ['client'];
+const FREELANCER = ['freelancer'];
+const ADMIN = ['admin'];
+const USERS = ['client', 'freelancer'];
 
 export default function AppRoutes() {
   return (
     <Routes>
       <Route element={<PublicLayout />}>
-        <Route path="/" element={<div className="container-page py-16"><h1 className="text-3xl">FreelanceHub</h1></div>} />
+        <Route path="/" element={<Home />} />
+        <Route path="/jobs" element={<BrowseJobs />} />
+        <Route path="/jobs/:id" element={<JobDetails />} />
+        <Route path="/freelancers" element={<FindFreelancers />} />
+        <Route path="/freelancers/:id" element={<FreelancerProfile />} />
+        <Route path="/clients/:id" element={<ClientPublicProfile />} />
+        <Route path="/about" element={<About />} />
+        <Route path="/contact" element={<Contact />} />
       </Route>
 
       <Route element={<AuthLayout />}>
@@ -27,11 +59,52 @@ export default function AppRoutes() {
         <Route path="/verify-email" element={<VerifyEmail />} />
       </Route>
 
+      <Route element={<ProtectedRoute roles={CLIENT} />}>
+        <Route element={<DashboardLayout />}>
+          <Route path="/client" element={<Navigate to="/client/dashboard" replace />} />
+          <Route path="/client/dashboard" element={<ClientDashboard />} />
+          <Route path="/client/profile" element={<ClientProfile />} />
+          <Route path="/client/jobs" element={<MyJobs />} />
+          <Route path="/client/jobs/new" element={<PostJob />} />
+          <Route path="/client/jobs/:id/edit" element={<PostJob />} />
+          <Route path="/client/jobs/:id/proposals" element={<JobProposals />} />
+        </Route>
+      </Route>
+
+      <Route element={<ProtectedRoute roles={FREELANCER} />}>
+        <Route element={<DashboardLayout />}>
+          <Route path="/freelancer" element={<Navigate to="/freelancer/dashboard" replace />} />
+          <Route path="/freelancer/dashboard" element={<FreelancerDashboard />} />
+          <Route path="/freelancer/profile/edit" element={<EditProfile />} />
+          <Route path="/freelancer/portfolio" element={<Portfolio />} />
+          <Route path="/freelancer/proposals" element={<MyProposals />} />
+          <Route path="/freelancer/reviews" element={<ComingSoon title="Reviews" />} />
+          <Route path="/jobs/:id/apply" element={<SubmitProposal />} />
+        </Route>
+      </Route>
+
+      <Route element={<ProtectedRoute roles={USERS} />}>
+        <Route element={<DashboardLayout />}>
+          <Route path="/contracts" element={<ComingSoon title="Contracts" />} />
+          <Route path="/contracts/:id" element={<ComingSoon title="Contract" />} />
+          <Route path="/payments" element={<ComingSoon title="Payments" />} />
+          <Route path="/reports" element={<ComingSoon title="Reports" />} />
+          <Route path="/disputes" element={<ComingSoon title="Disputes" />} />
+        </Route>
+      </Route>
+
       <Route element={<ProtectedRoute />}>
         <Route element={<DashboardLayout />}>
-          <Route path="/client/dashboard" element={<h1 className="text-2xl">Client dashboard</h1>} />
-          <Route path="/freelancer/dashboard" element={<h1 className="text-2xl">Freelancer dashboard</h1>} />
-          <Route path="/admin" element={<h1 className="text-2xl">Admin dashboard</h1>} />
+          <Route path="/messages" element={<ComingSoon title="Messages" />} />
+          <Route path="/notifications" element={<ComingSoon title="Notifications" />} />
+          <Route path="/settings" element={<ComingSoon title="Settings" />} />
+        </Route>
+      </Route>
+
+      <Route element={<ProtectedRoute roles={ADMIN} />}>
+        <Route element={<DashboardLayout />}>
+          <Route path="/admin" element={<AdminDashboard />} />
+          <Route path="/admin/*" element={<ComingSoon title="Admin module" />} />
         </Route>
       </Route>
 
