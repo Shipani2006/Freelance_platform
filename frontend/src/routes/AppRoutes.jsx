@@ -32,6 +32,9 @@ import AdminDashboard from '../pages/admin/AdminDashboard.jsx';
 import Contracts from '../pages/contracts/Contracts.jsx';
 import ContractDetails from '../pages/contracts/ContractDetails.jsx';
 import Payments from '../pages/payments/Payments.jsx';
+import Messages from '../pages/shared/Messages.jsx';
+import Notifications from '../pages/shared/Notifications.jsx';
+import Settings from '../pages/shared/Settings.jsx';
 
 const CLIENT = ['client'];
 const FREELANCER = ['freelancer'];
@@ -104,9 +107,9 @@ export default function AppRoutes() {
 
       <Route element={<ProtectedRoute />}>
         <Route element={<DashboardLayout />}>
-          <Route path="/messages" element={<ComingSoon title="Messages" />} />
-          <Route path="/notifications" element={<ComingSoon title="Notifications" />} />
-          <Route path="/settings" element={<ComingSoon title="Settings" />} />
+          <Route path="/messages" element={<Messages />} />
+          <Route path="/notifications" element={<Notifications />} />
+          <Route path="/settings" element={<Settings />} />
         </Route>
       </Route>
 
